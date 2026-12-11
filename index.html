@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estoque André">
+<meta name="theme-color" content="#1d3461">
+<title>Estoque André</title>
+<meta name="claude:search" content="App de celular para tirar pedidos em cima do estoque, sem mostrar preços: só referência, cor, tamanho e quantidade disponível. Abas de estoque geral e digital, grade de cor por tamanho que baixa o estoque, pedidos salvos e envio por WhatsApp e PDF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de trabalho de vendedor na rua, rápida, sem enfeite
+   IDEA: a etiqueta de papelão da calça jeans + a grade do relatório de estoque
+   PICTURE: a própria grade cor × tamanho, grande, com o estoque baixando
+   COLOUR/TYPE: índigo jeans dominante, branco, laranja-linha de costura como destaque; Archivo larga
+   LAYOUT: uma coluna de celular, abas no topo, barra do pedido fixa no rodapé */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0b1220);--card:light-dark(#fff,#141d30);--ink:light-dark(#0e1a2e,#e8edf6);--mut:light-dark(#5b6880,#93a0b8);--line:light-dark(#d9dfea,#26314a);--indigo:#1d3461;--indigo2:light-dark(#1d3461,#7fa2e0);--stitch:#e8862a;--ok:light-dark(#137a4b,#4cc38a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;padding-bottom:110px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--stitch);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+.hidden{display:none!important}
+body[data-b=digital]{--indigo:#0f5257;--indigo2:light-dark(#0f5257,#6fc3c8)}
+body[data-b=mfem]{--indigo:#a3245e;--indigo2:light-dark(#a3245e,#f19ac0)}
+body[data-b=mmasc]{--indigo:#1f4f7a;--indigo2:light-dark(#1f4f7a,#8fc0ea)}
+body[data-b=p6070]{--indigo:#5b2a86;--indigo2:light-dark(#5b2a86,#c9a3ef)}
+body[data-b=preco]{--indigo:#8a4510;--indigo2:light-dark(#8a4510,#f0a869)}
+body[data-b=club]{--indigo:#6b1d2f;--indigo2:light-dark(#6b1d2f,#e58aa0)}
+header,.bar,.tag,.chips button.on{transition:background-color .25s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--indigo);color:#fff;padding:14px 0 0;position:sticky;top:0;z-index:5;background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.04) 0 2px,transparent 2px 5px)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top{flex-direction:column;align-items:stretch;gap:8px}
+.marcas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;container-type:inline-size}
+.marca{display:flex;align-items:center;justify-content:center;height:clamp(46px,8vw,64px);font-weight:800;font-stretch:118%;font-size:clamp(11px,3.4cqi,26px);letter-spacing:.03em;padding:0 4px;border-radius:8px;white-space:nowrap;overflow:hidden;border:1.5px solid rgba(255,255,255,.85)}
+.marca.be,.marca.pr,.marca.pr6{grid-column:1/-1}.marca.pr6{background:#fff;color:#5b2a86}.marca.be4{background:#2b2b2b;color:#fff}
+.marcas.q4{grid-template-columns:repeat(4,minmax(0,1fr))}.marcas.q4 .marca{font-size:clamp(9px,2.5cqi,22px);letter-spacing:0;padding:0 2px}.marca.pr{background:#fff;color:#8a4510}
+.marca.six{background:#fff;color:#1d3461}.marca.yon{background:#1f8a7a;color:#fff}.marca.club{background:#8e2440;color:#fff}.marca.be{background:#2b2b2b;color:#fff}
+.logo{font-weight:800;font-stretch:125%;font-size:22px;letter-spacing:.01em}
+.logo small{display:block;font-weight:500;font-stretch:100%;font-size:13px;opacity:.75;letter-spacing:0}
+.brands{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.brands button{flex:none;background:rgba(255,255,255,.12);color:#fff;padding:0 14px;min-height:36px;font-size:14px;white-space:nowrap}
+.brands button.on{background:#fff;color:var(--indigo);font-weight:700}
+.brands button:disabled{opacity:.45}
+.tabs{display:flex;margin-top:10px}
+.tabs button{flex:1;background:none;color:#fff;opacity:.7;border-radius:0;border-bottom:3px solid transparent;font-weight:600}
+.tabs button.on{opacity:1;border-color:var(--stitch)}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="marcas" id="marcas"></div>
+      <div class="logo"><span id="bName" hidden></span><small>Estoque André · pedido sobre estoque</small></div>
+    </div>
+    <div class="brands" id="brands">
+      <button data-b="geral" class="on">Estoque geral</button>
+      <button data-b="digital">Digital</button>
+    </div>
+    <nav class="tabs">
+      <button data-tab="cliente" class="on">Cliente</button>
+      <button data-tab="produtos">Produtos</button>
+      <button data-tab="pedidos">Pedidos</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+section{padding:16px 0}
+h2{font-size:24px;line-height:1.1;margin:6px 0 4px;font-stretch:112%}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+.field{width:100%;min-height:48px;font-size:17px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.msg{font-size:13px;margin-top:4px;min-height:18px}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.btn{width:100%;background:var(--stitch);color:#1b1205;font-weight:800;font-size:17px;margin-top:16px}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink);font-weight:600}
+.cli-on{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px dashed var(--stitch);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.cli-on b{display:block;font-size:15px}
+.cli-on button{background:none;color:var(--indigo2);font-weight:700;min-height:36px;padding:0 6px}
+</style>
+<main class="wrap">
+<section id="t-cliente">
+  <h2>Dados do cliente</h2>
+  <p class="sub">Só o CNPJ e o telefone. O cadastro completo você faz depois, internamente.</p>
+  <form class="card" id="fCli" autocomplete="off">
+    <label for="cnpj">CNPJ</label>
+    <input class="field" id="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" maxlength="18">
+    <div class="msg" id="mCnpj"></div>
+    <label for="fone">Telefone / WhatsApp</label>
+    <input class="field" id="fone" inputmode="tel" placeholder="(44) 99999-9999" maxlength="15">
+    <div class="msg" id="mFone"></div>
+    <label for="loja">Nome da loja <span style="font-weight:400;color:var(--mut)">(opcional)</span></label>
+    <input class="field" id="loja" placeholder="Ex.: Loja da Ana">
+    <button class="btn" type="submit">Começar pedido</button>
+  </form>
+</section>
+
+<style>
+.search{position:sticky;top:var(--hh,160px);z-index:4;background:var(--bg);padding:8px 0 6px;margin:0 -14px;padding-inline:14px;box-shadow:0 6px 8px -8px rgba(0,0,0,.25)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px}
+.chips button{flex:none;min-height:34px;padding:0 12px;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:99px}
+.chips button.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+.list{display:grid;gap:8px;margin-top:6px}
+.prod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;background:var(--card);border:1px solid var(--line);padding:12px 14px;border-radius:12px;width:100%}
+.prod .ref{font-weight:800;font-stretch:115%;font-size:18px}
+.prod .ds{grid-column:1;color:var(--mut);font-size:13px}
+.prod .pr{grid-row:1;grid-column:2;text-align:right;font-weight:800;white-space:nowrap}
+.prod .st{grid-column:2;text-align:right;font-size:13px;color:var(--mut);white-space:nowrap}
+.prod.zero{opacity:.45}
+.prod .inped{color:var(--stitch);font-weight:700}
+.count{font-size:13px;color:var(--mut);margin:4px 2px}
+</style>
+<section id="t-produtos" class="hidden">
+  <div id="cliBox"></div>
+  <div class="search">
+    <input class="field" id="q" inputmode="search" placeholder="Digite a referência ou o modelo (ex.: 5011618, skinny)">
+    <div class="chips" id="cats"></div>
+  </div>
+  <div class="count" id="count"></div>
+  <div class="list" id="list"></div>
+</section>
+
+<style>
+.ord{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.ord .h{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.ord .d{font-size:13px;color:var(--mut)}
+.ord .acts{display:flex;gap:8px;margin-top:8px}
+.ord .acts button,.ord .acts a{flex:1;min-height:40px;font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;font-weight:600}
+.ord .acts a.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
+.ord .acts{gap:6px}.ord .acts a.wa{flex:1.3}.ord .acts button,.ord .acts a{padding:0 4px;font-size:13.5px}
+.pag{display:flex;flex-wrap:wrap;gap:6px}.pag button{min-height:42px;padding:0 12px;background:var(--bg);border:1.5px solid var(--line);font-size:15px;font-weight:600}.pag button.on{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.row2{margin-top:4px}
+.ord.canc{opacity:.5}
+.mk{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:#1d3461;border-radius:4px;padding:0 5px;margin-right:4px;vertical-align:1px}.mk[data-m=YONDERS]{background:#1f8a7a}.mk[data-m="BE EIGHT"],.mk[data-m=BEEIGHT]{background:#3a3a3a}.mk[data-m="CLUB DENIM"]{background:#8e2440}
+.bdot{display:inline-block;font-size:12px;color:#fff;background:#1d3461;border-radius:4px;padding:1px 6px;margin-right:4px;vertical-align:1px}
+.bdot[data-b=digital]{background:#0f5257}.bdot[data-b=preco]{background:#8a4510}.bdot[data-b=p6070]{background:#5b2a86}.bdot[data-b=mfem]{background:#a3245e}.bdot[data-b=mmasc]{background:#1f4f7a}.bdot[data-b=club]{background:#6b1d2f}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+</style>
+<section id="t-pedidos" class="hidden">
+  <h2>Pedidos tirados</h2>
+  <p class="sub">Todo pedido fechado fica salvo aqui, neste celular. Cancelar um pedido devolve as peças para o estoque.</p>
+  <div id="ords"></div>
+  <div class="row2"><button class="btn" id="pdfAll">PDF de todos</button><button class="btn" id="cpAll">Copiar todos</button></div>
+  <div class="msg" id="mAll"></div>
+  <button class="btn ghost" id="reset">Zerar tudo (voltar estoque do PDF)</button>
+</section>
+</main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--indigo);color:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.bar .wrap{display:flex;align-items:center;gap:10px}
+.bar .t{flex:1;line-height:1.2}
+.bar .t b{font-size:20px;white-space:nowrap}
+.bar .t span{display:block;font-size:13px;opacity:.8}
+.bar button{background:var(--stitch);color:#1b1205;font-weight:800;padding:0 18px}
+</style>
+<div class="bar" id="bar">
+  <div class="wrap">
+    <div class="t"><b id="bTot">0 peças</b><span id="bPc">no pedido</span></div>
+    <button id="bVer">Ver pedido</button>
+  </div>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(5,10,20,.55);display:flex;align-items:flex-end}
+.sheet .in{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:18px 18px 0 0;max-height:92vh;overflow:auto;padding:16px 14px calc(16px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sh-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sh-h .x{background:var(--bg);width:44px;font-size:22px}
+.tag{display:inline-block;background:var(--indigo);color:#fff;font-weight:800;font-stretch:118%;font-size:20px;padding:4px 12px;border-radius:6px;position:relative}
+.tag::before{content:"";position:absolute;left:-5px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--card)}
+.price{font-size:15px;margin:8px 0 2px}.price b{font-size:22px}.price s{color:var(--mut);margin-left:6px;font-size:13px}
+.gscroll{overflow-x:auto;margin:12px -14px 0;padding:0 14px}
+table.g{border-collapse:separate;border-spacing:4px;min-width:100%}
+.g th{font-size:13px;color:var(--mut);font-weight:700;text-align:center;padding:2px}
+.g th.c{text-align:left;white-space:nowrap;padding-right:6px;color:var(--ink);font-size:13px;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.g td{padding:0}
+.cell{width:52px;text-align:center}
+.cell input::placeholder{color:var(--mut);opacity:.55;font-weight:600}
+.cell input{width:52px;height:44px;text-align:center;font-size:17px;font-weight:700;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:0}
+.cell input.has{border-color:var(--stitch);background:color-mix(in srgb,var(--stitch) 16%,var(--bg))}
+.cell input.over{border-color:var(--bad);color:var(--bad)}
+.cell small{display:block;font-size:11px;color:var(--mut);margin-top:1px;white-space:nowrap}
+.cell.no{height:44px;color:var(--line);font-size:20px;line-height:44px}
+.hint{font-size:13px;color:var(--mut);margin-top:8px}
+.sum{display:flex;justify-content:space-between;font-weight:700;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.it b{font-size:15px}.it .r{text-align:right;white-space:nowrap}
+.it .gr{grid-column:1/-1;color:var(--mut);font-size:13px}
+.it button{grid-column:1/-1;justify-self:start;background:none;color:var(--indigo2);font-weight:700;min-height:32px;padding:0}
+pre.wa{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:12px;font:13px/1.4 ui-monospace,Menlo,monospace;max-height:260px;overflow:auto}
+.row2{display:flex;gap:8px}.row2 .btn{flex:1}
+a.btn{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:48px;border-radius:10px;font-size:16px;padding:0 8px}
+.cell input::-webkit-inner-spin-button,.cell input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.cell input{-moz-appearance:textfield}
+</style>
+<div class="sheet hidden" id="sheet"><div class="in" id="sheetIn"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const DATA = [{"ref":"3011553","desc":"CALCA MASC CLUB DENIM SLIM FIT","price":0,"sizes":["38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"38":2,"40":12,"42":13,"44":12,"46":7}},{"code":"1118","name":"MEDIA","grade":{"38":5,"40":13,"42":14,"44":16,"46":9}},{"code":"1119","name":"ESCURA","grade":{"38":7,"40":16,"42":19,"44":9,"46":6,"48":2}}],"b":"geral","m":"CLUB DENIM"},{"ref":"3011554","desc":"CALCA MASC CLUB DENIM LONG SIZE","price":0,"sizes":["34","36","38","40","42","44","46","48","50","52"],"colors":[{"code":"1117","name":"CLARA","grade":{"34":2,"36":1,"38":2,"40":1,"44":1,"46":2,"52":1}},{"code":"1118","name":"MEDIA","grade":{"34":1,"36":2,"38":2,"40":9,"42":8,"44":1,"46":5,"48":5,"50":6,"52":2}},{"code":"1119","name":"ESCURA","grade":{"36":1,"38":2,"40":1,"44":1,"48":1,"50":2,"52":7}}],"b":"geral","m":"CLUB DENIM"},{"ref":"3011556","desc":"CALCA MASC CLUB DENIM SKINNY","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"34":2,"36":3,"38":1,"40":1,"42":1,"44":2,"46":1,"48":2}},{"code":"1118","name":"MEDIA","grade":{"36":2,"38":6,"40":7,"42":13,"44":5,"46":4,"48":4}},{"code":"1119","name":"ESCURA","grade":{"34":1,"36":3,"38":5,"42":3,"44":3,"46":1}}],"b":"geral","m":"CLUB DENIM"},{"ref":"3011557","desc":"CALCA MASC CLUB DENIM CROPPED","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"002","name":"AREIA","grade":{"36":1,"38":2,"40":7,"42":7,"44":8,"46":4,"48":1}},{"code":"017","name":"PRETO","grade":{"36":5,"38":8,"40":17,"42":22,"44":14,"46":8,"48":4}},{"code":"022","name":"CAQUI","grade":{"36":2,"38":5,"40":7,"42":6,"44":6,"46":5}},{"code":"042","name":"MARINHO","grade":{"36":2,"38":1,"40":5,"42":5,"44":5,"46":4,"48":1}},{"code":"099","name":"CHUMBO","grade":{"38":2,"40":6,"42":6,"44":6,"46":2}}],"b":"geral","m":"CLUB DENIM"},{"ref":"3011558","desc":"CALCA MASC CLUB DENIM SLIM FIT","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"002","name":"AREIA","grade":{"38":5,"40":12,"42":8,"44":12,"46":6,"48":1}},{"code":"017","name":"PRETO","grade":{"36":6,"38":12,"40":20,"42":17,"44":18,"46":12}},{"code":"022","name":"CAQUI","grade":{"38":3,"40":5,"42":5,"44":4,"46":3,"48":1}},{"code":"042","name":"MARINHO","grade":{"40":2,"42":5,"44":5,"46":2}},{"code":"099","name":"CHUMBO","grade":{"40":5,"42":6}}],"b":"geral","m":"CLUB DENIM"},{"ref":"3011559","desc":"CALCA MASC CLUB DENIM CROPPED","price":0,"sizes":["36","38","40","42","44","46","50","52"],"colors":[{"code":"017","name":"PRETO","grade":{"36":1,"40":4,"42":9,"50":2,"52":3}},{"code":"022","name":"CAQUI","grade":{"36":7,"38":4,"40":2,"44":5,"46":9,"50":3,"52":3}},{"code":"042","name":"MARINHO","grade":{"36":7,"46":4,"50":3,"52":2}},{"code":"099","name":"CHUMBO","grade":{"38":1,"42":2}}],"b":"geral","m":"CLUB DENIM"},{"ref":"5011617","desc":"CALCA MASC SIX ONE LONG SIZE","price":0,"sizes":["36","38","40","42","44","46","48","52"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":5,"38":4,"40":21,"42":6,"44":6,"46":5,"48":3}},{"code":"1118","name":"MEDIA","grade":{"40":8,"46":1}},{"code":"1119","name":"ESCURA","grade":{"36":8,"38":4,"40":28,"42":11,"44":7,"46":2,"48":1,"52":3}}],"b":"geral","m":"SIX ONE"},{"ref":"5011618","desc":"CALCA MASC SIX ONE CROPPED","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":2,"38":10,"40":17,"42":17,"44":19,"46":15}},{"code":"1118","name":"MEDIA","grade":{"38":3,"40":19,"42":19,"44":13,"46":5}},{"code":"1119","name":"ESCURA","grade":{"36":4,"38":10,"40":19,"42":18,"44":20,"46":14,"48":4}}],"b":"geral","m":"SIX ONE"},{"ref":"5011620","desc":"CALCA MASC SIX ONE SLIM FIT","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":6,"38":10,"40":6,"42":8,"44":8,"46":8,"48":7,"50":1,"52":1}},{"code":"1118","name":"MEDIA","grade":{"36":10,"38":6,"40":6,"42":17,"44":6,"46":3,"48":3,"52":2}},{"code":"1119","name":"ESCURA","grade":{"36":6,"38":2,"44":3,"46":2,"48":2}}],"b":"geral","m":"SIX ONE"},{"ref":"5011621","desc":"CALCA MASC SIX ONE CROPPED","price":0,"sizes":["34","36","38","40","42","44","46","48","50","52"],"colors":[{"code":"017","name":"PRETO","grade":{"34":1,"36":1,"38":1,"40":4,"42":7,"44":1,"46":1,"48":1}},{"code":"022","name":"CAQUI","grade":{"34":1,"36":2,"38":3,"40":13,"42":9,"44":10,"46":7,"48":5,"52":1}},{"code":"042","name":"MARINHO","grade":{"34":1,"36":2,"38":9,"40":6,"42":2,"44":7,"46":1,"48":8,"50":2,"52":3}},{"code":"099","name":"CHUMBO","grade":{"34":1,"36":4,"38":7,"44":1,"46":1,"48":1,"50":3,"52":2}}],"b":"geral","m":"SIX ONE"},{"ref":"5011622","desc":"CALCA MASC SIX ONE CROPPED","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"002","name":"AREIA","grade":{"38":1,"44":1,"46":1,"48":1}},{"code":"017","name":"PRETO","grade":{"36":2,"38":1,"40":9,"42":14,"44":1,"46":1,"48":1}},{"code":"022","name":"CAQUI","grade":{"36":2,"38":3,"40":3,"42":2,"44":2,"48":1}},{"code":"042","name":"MARINHO","grade":{"38":1,"40":1,"44":2,"48":1}},{"code":"099","name":"CHUMBO","grade":{"36":1,"40":1,"42":2,"44":1,"46":3,"48":1}}],"b":"geral","m":"SIX ONE"},{"ref":"5011623","desc":"CALCA MASC SIX ONE SLIM FIT","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"017","name":"PRETO","grade":{"36":5,"38":2,"40":7,"42":4,"44":10,"46":7,"48":2,"52":1}},{"code":"022","name":"CAQUI","grade":{"36":5,"38":12,"40":11,"42":7,"44":7,"46":10,"48":4,"50":1,"52":1}},{"code":"042","name":"MARINHO","grade":{"36":6,"38":3,"40":14,"42":12,"44":2,"46":1,"48":2,"50":2,"52":1}},{"code":"099","name":"CHUMBO","grade":{"36":4,"38":6,"40":12,"42":8,"44":15,"46":9,"48":2,"50":1,"52":1}}],"b":"geral","m":"SIX ONE"},{"ref":"5011624","desc":"CALCA MASC SIX ONE SLIM FIT","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"002","name":"AREIA","grade":{"36":4,"38":3,"40":2,"42":2,"44":4,"46":3,"48":2,"50":2,"52":2}},{"code":"017","name":"PRETO","grade":{"36":3,"38":10,"40":6,"42":6,"44":5,"46":7,"48":12,"50":2,"52":2}},{"code":"022","name":"CAQUI","grade":{"36":2,"40":2,"42":2,"44":1,"46":3,"48":3}},{"code":"042","name":"MARINHO","grade":{"36":3,"38":5,"40":5,"42":6,"44":5,"46":4,"48":3,"50":1,"52":1}},{"code":"099","name":"CHUMBO","grade":{"40":9,"42":8,"44":2,"48":2,"50":2,"52":1}}],"b":"geral","m":"SIX ONE"},{"ref":"5011635","desc":"CALCA MASC SIX ONE SLIM FIT","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"1","name":"JEANS","grade":{"36":11,"38":11,"40":30,"42":29,"44":22,"46":20,"48":11,"50":5,"52":5}}],"b":"geral","m":"SIX ONE"},{"ref":"5011642","desc":"CALCA MASC SIX ONE SKINNY ANATOMICA","price":0,"sizes":["36","38","40","42","44","46","48","50"],"colors":[{"code":"1","name":"JEANS","grade":{"36":2,"38":1,"40":20,"42":10,"44":14,"46":7,"48":6,"50":1}}],"b":"geral","m":"SIX ONE"},{"ref":"5011666","desc":"CALCA MASC SIX ONE SKINNY ANATOMICA","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":11,"38":23,"40":55,"42":43,"44":40,"46":26,"48":16}}],"b":"geral","m":"SIX ONE"},{"ref":"1011649","desc":"CALCA MASC YONDERS SLIM FIT","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":1,"38":3,"40":2,"44":1,"46":3}},{"code":"1118","name":"MEDIA","grade":{"36":2,"38":4,"40":9,"42":10,"46":6,"48":1,"50":2,"52":1}},{"code":"1119","name":"ESCURA","grade":{"40":2,"46":1,"48":1,"50":2,"52":1}}],"b":"geral","m":"YONDERS"},{"ref":"1011653","desc":"CALCA MASC YONDERS CROPPED","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"002","name":"AREIA","grade":{"36":1,"38":2,"40":2,"42":3,"44":1,"48":1}},{"code":"017","name":"PRETO","grade":{"40":12,"42":12,"48":1}},{"code":"022","name":"CAQUI","grade":{"36":2,"38":4,"40":2,"42":1,"44":2,"46":2,"48":3}},{"code":"042","name":"MARINHO","grade":{"38":1,"44":1,"46":1,"48":2}},{"code":"099","name":"CHUMBO","grade":{"36":2,"38":2,"40":2,"44":2,"46":3,"48":3}}],"b":"geral","m":"YONDERS"},{"ref":"1011655","desc":"CALCA MASC YONDERS CROPPED","price":0,"sizes":["34","36","38","40","42","44","46","48","50","52"],"colors":[{"code":"017","name":"PRETO","grade":{"34":1,"36":1,"38":2,"40":11,"42":11,"44":2,"46":3,"48":1,"50":3,"52":3}},{"code":"022","name":"CAQUI","grade":{"40":3,"42":2,"44":1,"46":1,"50":3,"52":3}},{"code":"042","name":"MARINHO","grade":{"34":1,"36":1,"42":1,"44":1,"50":3,"52":3}},{"code":"099","name":"CHUMBO","grade":{"36":5,"40":1,"42":1,"46":1,"50":2,"52":2}}],"b":"geral","m":"YONDERS"},{"ref":"4011956","desc":"CALCA FEM CLUB DENIM SKINNY","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"34":1,"36":1,"44":1}},{"code":"1118","name":"MEDIA","grade":{"34":1,"36":2,"38":3,"40":2,"42":1,"44":2,"48":1}},{"code":"1119","name":"ESCURA","grade":{"36":4,"38":15,"40":12,"42":3,"44":3,"46":1,"48":2}}],"b":"geral","m":"CLUB DENIM"},{"ref":"4011958","desc":"CALCA FEM CLUB DENIM WIDE LEG","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":1}},{"code":"1118","name":"MEDIA","grade":{"34":2,"38":3,"40":3,"42":2,"44":1,"46":2}},{"code":"1119","name":"ESCURA","grade":{"34":2,"36":2,"38":14,"40":11,"42":4,"44":2,"46":1}}],"b":"geral","m":"CLUB DENIM"},{"ref":"4011959","desc":"CALCA FEM CLUB DENIM WIDE LEG","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"017","name":"PRETO","grade":{"46":3}},{"code":"018","name":"VERDE","grade":{"44":5,"46":5,"48":4}},{"code":"024","name":"BEGE","grade":{"34":1,"36":2,"38":5,"40":8,"46":3}},{"code":"028","name":"BRANCO","grade":{"40":2,"42":4,"44":1}},{"code":"101","name":"CARAMELO","grade":{"34":1,"36":1,"38":1,"44":2,"46":2}}],"b":"geral","m":"CLUB DENIM"},{"ref":"4011960","desc":"CALCA FEM CLUB DENIM MOM","price":0,"sizes":["38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"38":22,"40":22,"42":11,"44":8,"46":13,"48":12}}],"b":"geral","m":"CLUB DENIM"},{"ref":"4011961","desc":"CALCA FEM CLUB DENIM RETA","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"34":4,"36":7,"38":13,"40":11,"42":7,"44":9,"46":9,"48":3}},{"code":"1118","name":"MEDIA","grade":{"34":2,"36":1,"38":6,"40":3,"44":1}},{"code":"1119","name":"ESCURA","grade":{"36":2,"38":2,"40":2,"42":2,"44":2,"46":2}}],"b":"geral","m":"CLUB DENIM"},{"ref":"6022223","desc":"CALCA FEM SIX ONE SKINNY","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"38":11,"40":19,"42":8,"44":21,"46":14,"48":7}},{"code":"1118","name":"MEDIA","grade":{"34":1,"36":1,"38":1,"40":1,"42":1,"44":1,"46":4}},{"code":"1119","name":"ESCURA","grade":{"40":2}}],"b":"geral","m":"SIX ONE"},{"ref":"6022224","desc":"CALCA FEM SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"017","name":"PRETO","grade":{"36":2,"38":5,"40":10,"42":10,"44":10,"46":6,"48":2}},{"code":"018","name":"VERDE","grade":{"36":2,"38":3,"40":8,"42":8,"44":8,"46":3,"48":2}},{"code":"024","name":"BEGE","grade":{"36":2,"38":2,"40":7,"42":7,"44":7,"46":4,"48":1}},{"code":"028","name":"BRANCO","grade":{"36":1,"38":1,"40":7,"42":6,"44":8,"46":2,"48":2}},{"code":"101","name":"CARAMELO","grade":{"36":1,"38":10,"40":16,"42":8,"44":7,"46":4,"48":2}}],"b":"geral","m":"SIX ONE"},{"ref":"6022226","desc":"CALCA FEM SIX ONE WIDE LEG","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"017","name":"PRETO","grade":{"44":2,"46":4,"48":2}},{"code":"018","name":"VERDE","grade":{"36":1,"38":4,"40":6,"42":7,"44":8,"46":7,"48":4}},{"code":"024","name":"BEGE","grade":{"40":1,"42":5,"44":6,"46":4,"48":4}},{"code":"028","name":"BRANCO","grade":{"38":6,"40":6,"44":6,"46":5,"48":1}},{"code":"101","name":"CARAMELO","grade":{"46":3,"48":1}}],"b":"geral","m":"SIX ONE"},{"ref":"6022227","desc":"CALCA FEM SIX ONE MOM","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":1,"38":23,"40":42,"42":33,"44":31,"46":24,"48":18}}],"b":"geral","m":"SIX ONE"},{"ref":"2012001","desc":"CALCA FEM YONDERS SKINNY","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"017","name":"PRETO","grade":{"38":1,"40":4,"42":4,"44":4,"46":3,"48":1}},{"code":"018","name":"VERDE","grade":{"36":1,"38":4,"40":3,"42":3,"44":3,"46":3,"48":1}},{"code":"024","name":"BEGE","grade":{"38":15,"40":15,"42":3,"44":3,"46":3,"48":2}},{"code":"028","name":"BRANCO","grade":{"38":2,"40":2,"42":1,"44":3,"46":2,"48":1}},{"code":"101","name":"CARAMELO","grade":{"36":1,"38":3,"40":2,"42":3,"44":3,"46":3,"48":1}}],"b":"geral","m":"YONDERS"},{"ref":"2012004","desc":"CALCA FEM YONDERS MOM","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":2,"38":18,"40":23,"42":16,"44":10,"46":15,"48":13}}],"b":"geral","m":"YONDERS"},{"ref":"2012007","desc":"CALCA FEM YONDERS CROPPED","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"38":8,"40":10,"42":11,"44":7,"46":8,"48":2}},{"code":"1118","name":"MEDIA","grade":{"36":3,"38":4,"40":2,"42":1,"44":4,"46":3}},{"code":"1119","name":"ESCURA","grade":{"36":1,"38":11,"40":10,"42":2,"44":2,"46":2}}],"b":"geral","m":"YONDERS"},{"ref":"3020901","desc":"BERMUDA MASC CLUB DENIM SKINNY","price":0,"sizes":["34","36","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"40":4,"42":4,"44":4,"46":2,"48":2}},{"code":"1118","name":"MEDIA","grade":{"36":1,"40":11,"42":12,"44":4,"46":2,"48":3}},{"code":"1119","name":"ESCURA","grade":{"34":1,"42":1}}],"b":"geral","m":"CLUB DENIM"},{"ref":"3020902","desc":"BERMUDA MASC CLUB DENIM SKINNY","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"002","name":"AREIA","grade":{"36":3,"38":2,"40":1,"42":3,"44":5,"46":4,"48":3}},{"code":"017","name":"PRETO","grade":{"36":1,"38":8,"40":17,"42":21,"44":18,"46":11,"48":2}},{"code":"022","name":"CAQUI","grade":{"36":1,"38":4,"40":4,"42":5,"44":4,"46":3,"48":3}},{"code":"042","name":"MARINHO","grade":{"36":4,"38":2,"40":4,"42":4,"44":4,"46":3,"48":3}},{"code":"099","name":"CHUMBO","grade":{"36":3,"38":3,"40":10,"42":10,"44":10,"46":5,"48":3}}],"b":"geral","m":"CLUB DENIM"},{"ref":"3020953","desc":"BERMUDA MASC CLUB DENIM MIDI COMFORT","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"017","name":"PRETO","grade":{"38":3,"42":5,"44":2,"46":3,"48":1}},{"code":"323","name":"NATURAL","grade":{"36":1,"38":3,"40":3,"42":4,"44":2,"46":3,"48":1}},{"code":"6080","name":"CHOCO","grade":{"40":6,"42":9}},{"code":"6091","name":"DARKNESS","grade":{"36":2,"38":1,"40":2,"42":2,"44":1,"46":1,"48":1}}],"b":"geral","m":"CLUB DENIM"},{"ref":"5030876","desc":"BERMUDA MASC SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"1","name":"JEANS","grade":{"36":11,"38":23,"40":43,"42":43,"44":35,"46":24,"48":14,"50":5,"52":5}}],"b":"geral","m":"SIX ONE"},{"ref":"5030889","desc":"BERMUDA MASC SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"017","name":"PRETO","grade":{"36":3,"38":5,"40":4,"42":7,"44":10,"46":6,"48":3,"50":2,"52":2}},{"code":"6080","name":"CHOCO","grade":{"36":2,"38":1,"40":2,"42":3,"44":4,"46":5,"48":3,"50":1}},{"code":"6091","name":"DARKNESS","grade":{"36":2,"38":4,"40":15,"42":17,"44":5,"46":4,"48":2,"52":1}},{"code":"965","name":"QUAKER","grade":{"36":3,"38":1,"40":4,"42":3,"44":3,"48":1,"50":1,"52":1}}],"b":"geral","m":"SIX ONE"},{"ref":"5030895","desc":"BERMUDA MASC SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"002","name":"AREIA","grade":{"40":2,"42":1,"44":5}},{"code":"017","name":"PRETO","grade":{"36":4,"38":1,"40":13,"42":14,"44":2,"46":4,"48":1}},{"code":"022","name":"CAQUI","grade":{"36":4,"40":6,"42":6,"44":6,"46":6}},{"code":"042","name":"MARINHO","grade":{"36":5,"38":6,"40":5,"42":7,"44":9,"46":9,"48":5}},{"code":"099","name":"CHUMBO","grade":{"36":5,"38":9,"40":3,"42":8,"44":9,"46":8,"48":6}}],"b":"geral","m":"SIX ONE"},{"ref":"5030900","desc":"BERMUDA MASC SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":2,"38":2,"40":3,"42":3,"44":4,"46":2,"48":2}},{"code":"1118","name":"MEDIA","grade":{"40":8}},{"code":"1119","name":"ESCURA","grade":{"36":2,"38":8,"40":24,"42":14,"44":6}}],"b":"geral","m":"SIX ONE"},{"ref":"5030906DV","desc":"BERMUDA MASC SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"1","name":"JEANS","grade":{"36":4,"38":11,"40":11,"42":22,"44":15,"46":7,"48":7,"50":2,"52":3}}],"b":"geral","m":"SIX ONE"},{"ref":"5030917","desc":"BERMUDA MASC SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"022","name":"CAQUI","grade":{"36":1,"38":4,"40":8,"42":8,"44":7,"46":3}},{"code":"093","name":"FERRUGEM","grade":{"36":4,"38":9,"40":29,"42":25,"44":14,"46":10,"48":3,"50":1,"52":1}}],"b":"geral","m":"SIX ONE"},{"ref":"5030919","desc":"BERMUDA MASC SIX ONE SKINNY","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"017","name":"PRETO","grade":{"36":1,"38":2,"40":9,"42":9,"44":9,"46":7,"48":2,"50":2,"52":2}},{"code":"019","name":"OFF WHITE","grade":{"36":1,"38":4,"40":5,"42":6,"44":8,"46":4,"48":1}},{"code":"6080","name":"CHOCO","grade":{"40":8,"42":9,"50":1}},{"code":"6091","name":"DARKNESS","grade":{"36":3,"38":3,"40":7,"42":5,"44":6,"46":4,"48":2,"52":1}}],"b":"geral","m":"SIX ONE"},{"ref":"5030923","desc":"BERMUDA MASC SIX ONE MIDI COMFORT","price":0,"sizes":["36","38","40","42","44","46","48","50","52"],"colors":[{"code":"017","name":"PRETO","grade":{"36":4,"38":4,"40":16,"42":16,"44":9,"46":5,"48":4,"50":2,"52":1}},{"code":"019","name":"OFF WHITE","grade":{"36":2,"38":5,"40":8,"42":6,"44":8,"46":7,"48":3,"50":2,"52":2}},{"code":"6080","name":"CHOCO","grade":{"36":3,"38":2,"40":5,"42":4,"44":5,"46":4,"48":3,"50":1,"52":1}},{"code":"6091","name":"DARKNESS","grade":{"36":2,"38":4,"40":7,"42":7,"44":8,"46":4,"48":2,"52":1}}],"b":"geral","m":"SIX ONE"},{"ref":"1021029","desc":"BERMUDA MASC YONDERS SKINNY","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"002","name":"AREIA","grade":{"38":4,"40":5,"42":1,"44":2,"46":3,"48":2}},{"code":"017","name":"PRETO","grade":{"36":4,"38":2,"40":12,"42":12,"44":4,"46":4}},{"code":"022","name":"CAQUI","grade":{"36":2,"38":2,"40":1,"44":3,"46":2,"48":2}},{"code":"042","name":"MARINHO","grade":{"36":1,"44":3,"46":1,"48":1}},{"code":"099","name":"CHUMBO","grade":{"36":1,"40":3,"42":1,"44":1,"46":1,"48":2}}],"b":"geral","m":"YONDERS"},{"ref":"6040708","desc":"BERMUDA FEM SIX ONE OFFICE JUSTA","price":0,"sizes":["34","36","38","40","42","44"],"colors":[{"code":"1","name":"JEANS","grade":{"34":1,"36":11,"38":22,"40":26,"42":4,"44":3}}],"b":"geral","m":"SIX ONE"},{"ref":"4040209","desc":"SAIA FEM CLUB DENIM MINI","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1118","name":"MEDIA","grade":{"36":3,"38":11,"40":9,"42":3,"44":1,"46":1}},{"code":"1119","name":"ESCURA","grade":{"34":1,"36":1,"38":1,"40":1,"44":1,"46":1}}],"b":"geral","m":"CLUB DENIM"},{"ref":"6050284","desc":"SAIA FEM SIX ONE MINI","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":3,"38":11,"40":19,"42":9,"44":7,"46":5,"48":1}},{"code":"1118","name":"MEDIA","grade":{"34":1,"36":6,"40":1,"44":1}},{"code":"1119","name":"ESCURA","grade":{"38":2,"40":4,"42":4,"44":6,"46":4,"48":1}}],"b":"geral","m":"SIX ONE"},{"ref":"6050285","desc":"SAIA FEM SIX ONE MINI","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"017","name":"PRETO","grade":{"34":1,"36":2,"38":2,"40":1,"42":1,"44":1}},{"code":"018","name":"VERDE","grade":{"34":2,"38":11,"40":17,"42":7,"44":9,"46":6,"48":3}},{"code":"024","name":"BEGE","grade":{"36":1,"38":3,"40":4,"42":6,"44":8,"46":4,"48":1}},{"code":"028","name":"BRANCO","grade":{"40":1,"42":3,"44":4,"46":1}},{"code":"101","name":"CARAMELO","grade":{"40":4,"42":2,"44":5,"46":4,"48":1}}],"b":"geral","m":"SIX ONE"},{"ref":"6055151","desc":"SAIA FEM SIX ONE","price":0,"sizes":["38","40","42","44","46"],"colors":[{"code":"017","name":"PRETO","grade":{"44":1,"46":2}},{"code":"018","name":"VERDE","grade":{"38":25,"40":6,"42":7,"44":3,"46":3}},{"code":"021","name":"AZUL","grade":{"40":5,"42":4,"44":2,"46":2}},{"code":"024","name":"BEGE","grade":{"38":1,"40":2,"42":3,"44":1,"46":1}}],"b":"geral","m":"SIX ONE"},{"ref":"6145672","desc":"VESTIDO SIX ONE","price":0,"sizes":["PP","P","M","G","GG"],"colors":[{"code":"148","name":"PRETO/OURO","grade":{"PP":3,"P":6,"M":8,"G":2,"GG":2}},{"code":"9001","name":"BEGE COM PRATA","grade":{"PP":3,"P":25,"M":2,"G":2}}],"b":"geral","m":"SIX ONE"},{"ref":"6030893","desc":"SHORTS FEM SIX ONE COMFORT","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"36":1,"38":12,"40":20,"42":11,"44":13,"46":11,"48":1}},{"code":"1118","name":"MEDIA","grade":{"34":1,"36":1,"40":1,"42":1,"46":1}},{"code":"1119","name":"ESCURA","grade":{"40":3,"46":2}}],"b":"geral","m":"SIX ONE"},{"ref":"6030894","desc":"SHORTS FEM SIX ONE MOM","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1117","name":"CLARA","grade":{"40":2,"42":7,"44":10,"46":4,"48":3}},{"code":"1118","name":"MEDIA","grade":{"38":2,"40":7,"44":1,"46":5,"48":2}},{"code":"1119","name":"ESCURA","grade":{"36":1,"38":4,"40":4,"42":5,"44":8,"46":6,"48":1}}],"b":"geral","m":"SIX ONE"},{"ref":"6030895","desc":"SHORTS FEM SIX ONE MOM","price":0,"sizes":["38","40","42","44","46","48"],"colors":[{"code":"018","name":"VERDE","grade":{"38":1,"40":2,"42":5,"44":5,"46":7,"48":3}},{"code":"024","name":"BEGE","grade":{"40":2,"42":2,"44":7,"46":6,"48":3}},{"code":"028","name":"BRANCO","grade":{"38":5,"40":10,"42":2,"44":7,"46":6,"48":2}},{"code":"101","name":"CARAMELO","grade":{"38":1,"40":1,"42":1,"44":1,"46":1,"48":1}}],"b":"geral","m":"SIX ONE"},{"ref":"6035245","desc":"SHORTS FEM SIX ONE","price":0,"sizes":["36","38","40","42","44","46"],"colors":[{"code":"017","name":"PRETO","grade":{"36":3,"38":32,"40":14,"42":7,"44":4,"46":4}},{"code":"028","name":"BRANCO","grade":{"36":2,"38":9,"40":13,"42":10,"44":5,"46":5}}],"b":"geral","m":"SIX ONE"},{"ref":"6035246","desc":"SHORTS FEM SIX ONE","price":0,"sizes":["36","38","40","42","44","46"],"colors":[{"code":"017","name":"PRETO","grade":{"36":4,"38":9,"40":11,"42":8,"44":2,"46":2}},{"code":"019","name":"OFF WHITE","grade":{"38":25,"40":7,"42":6,"44":4,"46":2}}],"b":"geral","m":"SIX ONE"},{"ref":"6035251","desc":"SHORTS FEM SIX ONE","price":0,"sizes":["36","38","40","42","44","46"],"colors":[{"code":"017","name":"PRETO","grade":{"36":1,"40":2,"42":1,"44":3,"46":4}},{"code":"019","name":"OFF WHITE","grade":{"38":22,"46":1}},{"code":"024","name":"BEGE","grade":{"36":3,"38":8,"40":11,"42":7,"44":4,"46":3}}],"b":"geral","m":"SIX ONE"},{"ref":"5076466","desc":"POLO MASC SIX ONE SLIM FIT","price":0,"sizes":["P","M","G","GG","EXG"],"colors":[{"code":"017","name":"PRETO","grade":{"P":1,"M":6,"G":8,"GG":5,"EXG":5}},{"code":"024","name":"BEGE","grade":{"P":2,"M":6,"G":4,"GG":4,"EXG":2}},{"code":"028","name":"BRANCO","grade":{"P":1,"M":1,"G":1,"GG":1,"EXG":1}},{"code":"099","name":"CHUMBO","grade":{"M":2,"EXG":1}},{"code":"36","name":"INDIGO","grade":{"P":2,"M":1,"G":1,"GG":1,"EXG":1}},{"code":"624","name":"MUSGO","grade":{"P":1,"M":2,"G":2,"GG":1,"EXG":1}}],"b":"geral","m":"SIX ONE"},{"ref":"8040822","desc":"CALCA MASC BEEIGHT COMFORT","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":7,"38":6,"40":20,"42":16,"44":7,"46":12,"48":5}}],"b":"digital","m":"BEEIGHT"},{"ref":"8040828","desc":"CALCA MASC BEEIGHT SKINNY","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":5,"38":10,"40":14,"42":20,"44":16,"46":10,"48":5}}],"b":"digital","m":"BEEIGHT"},{"ref":"8040829","desc":"CALCA MASC BEEIGHT JUST FIT","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":8,"38":16,"40":23,"42":28,"44":19,"46":15,"48":7}}],"b":"digital","m":"BEEIGHT"},{"ref":"8002139","desc":"CALCA FEM BE EIGHT WIDE LEG","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1","name":"JEANS","grade":{"34":8,"36":8,"38":29,"40":28,"42":29,"44":8,"46":4}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002143","desc":"CALCA FEM BE EIGHT BAGGY","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1","name":"JEANS","grade":{"34":6,"36":16,"38":33,"40":38,"42":36,"44":22,"46":6}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002149","desc":"CALCA FEM BE EIGHT BARREL CROPPED","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1","name":"JEANS","grade":{"34":11,"36":23,"38":37,"40":39,"42":39,"44":22,"46":4}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002150","desc":"CALCA FEM BE EIGHT WIDE LEG","price":0,"sizes":["36","38","40","42","44"],"colors":[{"code":"028","name":"BRANCO","grade":{"36":3,"38":5,"40":12,"42":12,"44":5}},{"code":"034","name":"ROSE","grade":{"36":2,"38":9,"40":6,"42":8,"44":1}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002152","desc":"CALCA FEM BE EIGHT RETA","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"34":10,"36":20,"38":30,"40":30,"42":30,"44":20,"46":10,"48":10}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002157","desc":"CALCA FEM BE EIGHT RETA","price":0,"sizes":["34","36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"34":4,"36":11,"38":20,"40":19,"42":19,"44":10,"46":3,"48":2}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002159","desc":"CALCA FEM BE EIGHT BAGGY","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1","name":"JEANS","grade":{"34":11,"36":21,"38":37,"40":37,"42":37,"44":22,"46":5}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002164","desc":"CALCA FEM BE EIGHT BAGGY","price":0,"sizes":["34","36","38","40","42","44"],"colors":[{"code":"017","name":"PRETO","grade":{"34":3,"36":9,"38":14,"40":12,"42":26,"44":14}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002168","desc":"CALCA FEM BE EIGHT WIDE LEG","price":0,"sizes":["34","36","38","40","42","44"],"colors":[{"code":"1","name":"JEANS","grade":{"34":8,"36":7,"38":24,"40":26,"42":18,"44":11}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002169","desc":"CALCA FEM BE EIGHT WIDE LEG","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1","name":"JEANS","grade":{"34":11,"36":23,"38":37,"40":36,"42":35,"44":20,"46":11}}],"b":"digital","m":"BE EIGHT"},{"ref":"8002195","desc":"CALCA FEM BE EIGHT PANTACOURT","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":5,"38":12,"40":22,"42":27,"44":23,"46":9,"48":4}}],"b":"digital","m":"BE EIGHT"},{"ref":"8050462","desc":"BERMUDA MASC BE EIGHT JUST FIT","price":0,"sizes":["36","38","40","42","44","46","48"],"colors":[{"code":"1","name":"JEANS","grade":{"36":7,"38":14,"40":18,"42":18,"44":19,"46":13,"48":7}}],"b":"digital","m":"BE EIGHT"},{"ref":"8090232","desc":"SAIA FEM BE EIGHT MINI","price":0,"sizes":["34","36","38","40","42","44"],"colors":[{"code":"1","name":"JEANS","grade":{"34":10,"36":10,"38":15,"40":14,"42":15,"44":8}}],"b":"digital","m":"BE EIGHT"},{"ref":"8020794","desc":"SHORTS FEM BE EIGHT COMFORT","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1","name":"JEANS","grade":{"34":10,"36":19,"38":30,"40":29,"42":30,"44":19,"46":3}}],"b":"digital","m":"BE EIGHT"},{"ref":"8020795","desc":"SHORTS FEM BE EIGHT COMFORT","price":0,"sizes":["34","36","38","40","42","44","46"],"colors":[{"code":"1","name":"JEANS","grade":{"34":9,"36":18,"38":28,"40":28,"42":29,"44":19,"46":4}}],"b":"digital","m":"BE EIGHT"}];
+const KEY = 'estoque_andre_v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl = v => v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const k = (ref, cor, tam) => ref + '|' + cor + '|' + tam;
+
+let S = {sold:{}, orders:[], carts:{}, cli:null, b:'geral'};
+try { const r = JSON.parse(localStorage.getItem(KEY)); if (r) S = Object.assign(S, r); } catch(e) {}
+if (S.cart) { S.carts = S.carts || {}; S.carts.six = S.cart; delete S.cart; }
+S.carts = S.carts || {}; S.b = ['geral','digital'].includes(S.b) ? S.b : 'geral';
+const BR = {geral:{n:'Estoque geral', up:'ESTOQUE GERAL'}, digital:{n:'Digital', up:'DIGITAL'}, p6070:{n:'Peças 60/70', up:'PEÇAS 60/70'}, preco:{n:'Peças 70/80', up:'PEÇAS 70/80'}, mfem:{n:'Mosian feminina', up:'MOSIAN FEMININA'}, mmasc:{n:'Mosian masculina', up:'MOSIAN MASCULINA'}};
+const LIM = 79.90;
+const FAIXA = {p6070:[60, 70], preco:[70, 80.001]};
+const MOS = {mfem:'FEM', mmasc:'MASC'};
+const naAba = p => MOS[S.b] ? p.desc.startsWith('CALCA ' + MOS[S.b] + ' ') && p.price < 70 : FAIXA[S.b] ? p.price >= FAIXA[S.b][0] && p.price < FAIXA[S.b][1] : S.b === 'geral' ? true : p.b === S.b;
+const MC = {'SIX ONE':'SIX ONE', 'YONDERS':'YONDERS', 'CLUB DENIM':'CLUB DENIM', 'BE EIGHT':'BEEIGHT', 'BEEIGHT':'BEEIGHT'};
+const C = () => (S.carts[S.b] ??= {});
+const nome = p => p.desc.replace(p.m, '').replace(/\s+/g, ' ').trim();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+
+const base = {};
+DATA.forEach(p => p.colors.forEach(c => Object.entries(c.grade).forEach(([t, q]) => base[k(p.ref, c.code, t)] = q)));
+const livre = key => (base[key] || 0) - (S.sold[key] || 0);
+const prodLivre = p => p.colors.reduce((a, c) => a + Object.keys(c.grade).reduce((b, t) => b + livre(k(p.ref, c.code, t)), 0), 0);
+const prodCart = p => Object.entries(C()).filter(([x]) => x.startsWith(p.ref + '|')).reduce((a, [, q]) => a + q, 0);
+const byRef = Object.fromEntries(DATA.map(p => [p.ref, p]));
+const tabela = p => p.price / 0.7;
+
+/* ---------- abas ---------- */
+function tab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  ['cliente','produtos','pedidos'].forEach(t => $('#t-' + t).classList.toggle('hidden', t !== name));
+  if (name === 'produtos') renderList();
+  if (name === 'pedidos') renderOrders();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+/* ---------- cliente ---------- */
+const dig = s => s.replace(/\D/g, '');
+function maskCnpj(v) { v = dig(v).slice(0, 14); return v.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2'); }
+function maskFone(v) { v = dig(v).slice(0, 11); return v.length > 10 ? v.replace(/^(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3') : v.replace(/^(\d{2})(\d{0,4})(\d{0,4})/, (m, a, b, c) => '(' + a + ') ' + b + (c ? '-' + c : '')); }
+function cnpjOk(c) {
+  c = dig(c); if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
+  const calc = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += c[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return calc(12) == c[12] && calc(13) == c[13];
+}
+$('#cnpj').oninput = e => { e.target.value = maskCnpj(e.target.value); const ok = cnpjOk(e.target.value); const m = $('#mCnpj'); m.textContent = dig(e.target.value).length < 14 ? '' : ok ? 'CNPJ válido' : 'CNPJ inválido, confira os números'; m.className = 'msg ' + (ok ? 'ok' : 'bad'); };
+$('#fone').oninput = e => { e.target.value = maskFone(e.target.value); };
+$('#fCli').onsubmit = e => {
+  e.preventDefault();
+  const cnpj = $('#cnpj').value, fone = $('#fone').value;
+  if (!cnpjOk(cnpj)) { $('#mCnpj').textContent = 'Digite um CNPJ válido'; $('#mCnpj').className = 'msg bad'; return; }
+  if (dig(fone).length < 10) { $('#mFone').textContent = 'Telefone com DDD'; $('#mFone').className = 'msg bad'; return; }
+  S.cli = {cnpj, fone, loja: $('#loja').value.trim()}; save(); tab('produtos');
+};
+function cliBox() {
+  $('#cliBox').innerHTML = S.cli
+    ? `<div class="cli-on"><div><b>${esc(S.cli.loja || 'Cliente')}</b>${esc(S.cli.cnpj)} · ${esc(S.cli.fone)}</div><button id="trocaCli">Trocar</button></div>`
+    : `<div class="cli-on"><div><b>Sem cliente</b>Coloque o CNPJ antes de fechar</div><button id="trocaCli">Colocar</button></div>`;
+  $('#trocaCli').onclick = () => tab('cliente');
+}
+
+/* ---------- lista de produtos ---------- */
+const catOf = p => p.desc.split(' ' + p.m)[0].replace(/\.$/, '');
+let cat = 'Todos';
+const drawCats = () => $('#cats').innerHTML = ['Todos', ...new Set(DATA.filter(naAba).map(catOf))].map(c => `<button data-c="${esc(c)}" class="${c === cat ? 'on' : ''}">${esc(c.charAt(0) + c.slice(1).toLowerCase())}</button>`).join('');
+$('#cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; document.querySelectorAll('#cats button').forEach(x => x.classList.toggle('on', x === b)); renderList(); };
+$('#q').oninput = renderList;
+function renderList() {
+  cliBox();
+  const q = $('#q').value.trim().toUpperCase();
+  const items = DATA.filter(p => naAba(p) && (cat === 'Todos' || catOf(p) === cat) && (!q || p.ref.includes(q) || p.desc.includes(q)));
+  if (FAIXA[S.b] || MOS[S.b]) items.sort((x, y) => x.price - y.price);
+  $('#count').textContent = items.length + ' referências';
+  $('#list').innerHTML = items.map(p => {
+    const l = prodLivre(p), c = prodCart(p);
+    return `<button class="prod ${l ? '' : 'zero'}" data-r="${esc(p.ref)}">
+      <span class="ref">${esc(p.ref)}</span><span class="pr"></span>
+      <span class="ds"><span class="mk" data-m="${esc(p.m)}">${esc(MC[p.m])}</span> ${esc(nome(p))}</span><span class="st">${c ? `<span class="inped">${c} no pedido · </span>` : ''}${l} disp.</span>
+    </button>`;
+  }).join('') || (DATA.length ? '<div class="empty">Nenhuma referência encontrada.</div>' : '<div class="empty">Estoque vazio. Aguardando o estoque novo.</div>');
+}
+$('#list').onclick = e => { const b = e.target.closest('.prod'); if (b) openGrade(byRef[b.dataset.r]); };
+
+/* ---------- grade ---------- */
+const sheet = $('#sheet'), sin = $('#sheetIn');
+const close = () => { sheet.classList.add('hidden'); renderList(); bar(); };
+sheet.onclick = e => { if (e.target === sheet) close(); };
+function openGrade(p) {
+  const head = p.sizes.map(t => `<th>${esc(t)}</th>`).join('');
+  const rows = p.colors.map(c => `<tr><th class="c" title="${esc(c.name)}">${esc(c.name.charAt(0) + c.name.slice(1).toLowerCase())}</th>${p.sizes.map(t => {
+    const key = k(p.ref, c.code, t), l = livre(key), v = C()[key] || '';
+    if (!(key in base)) return '<td class="cell no">·</td>';
+    return `<td class="cell"><input type="number" inputmode="numeric" min="0" max="${l}" data-k="${esc(key)}" value="${v}" placeholder="${l}" class="${v ? 'has' : ''}" ${l ? '' : 'disabled'} aria-label="${esc(c.name)} ${esc(t)}, ${l} disponíveis"><small>${v ? 'sobram ' + (l - v) : l ? 'tem ' + l : 'esgotou'}</small></td>`;
+  }).join('')}</tr>`).join('');
+  sin.innerHTML = `<div class="sh-h"><div><span class="tag">${esc(p.ref)}</span><div class="sub" style="margin:8px 0 0">${esc(p.desc)}</div></div><button class="x" aria-label="Fechar">×</button></div>
+    <div class="gscroll"><table class="g"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="hint">O número cinza dentro do quadrado é quanto tem. Digite a quantidade e embaixo mostra quanto sobra.</div>
+    <div class="sum"><span id="gPc">0 peças</span><span id="gTot">R$ 0,00</span></div>
+    <button class="btn" id="gOk">Pronto</button>`;
+  sheet.classList.remove('hidden');
+  sin.querySelector('.x').onclick = close; $('#gOk').onclick = close;
+  const upd = () => { const n = prodCart(p); $('#gPc').textContent = n + (n === 1 ? ' peça' : ' peças') + ' desta ref.'; $('#gTot').textContent = ''; };
+  sin.querySelectorAll('input').forEach(i => i.oninput = () => {
+    let v = parseInt(i.value) || 0; const mx = +i.max;
+    i.classList.toggle('over', v > mx); if (v > mx) { v = mx; i.value = mx; }
+    if (v > 0) C()[i.dataset.k] = v; else delete C()[i.dataset.k];
+    i.classList.toggle('has', v > 0); i.nextElementSibling.textContent = v ? 'sobram ' + (mx - v) : 'tem ' + mx; save(); upd(); bar();
+  });
+  upd();
+}
+
+
+/* ---------- PDF ---------- */
+const PAG = ['À vista', 'Cartão', '30', '30/60', '30/60/90', '30/60/90/120', '30/60/90/120/150'];
+const COR = {geral:[29,52,97], digital:[15,82,87], preco:[138,69,16], p6070:[91,42,134], mfem:[163,36,94], mmasc:[31,79,122]};
+let dl = null; try { claude.use('downloads').then(x => dl = x, () => {}); } catch (e) {}
+async function pdfPedidos(os, msgEl) {
+  const say = t => { if (msgEl) msgEl.textContent = t; };
+  if (!window.jspdf) { say('O PDF ainda está carregando, tente de novo.'); return; }
+  const doc = new jspdf.jsPDF({unit:'mm', format:'a4'}); const W = 210, M = 14;
+  os.forEach((o, oi) => {
+    if (oi) doc.addPage();
+    const b = o.b || 'geral'; let y = 0;
+    const head = () => { doc.setFillColor(...COR[b]); doc.rect(0, 0, W, 22, 'F'); doc.setTextColor(255);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text(BR[b].n.toUpperCase(), M, 14);
+      doc.setFontSize(11); doc.text('PEDIDO Nº ' + o.n, W - M, 14, {align:'right'}); doc.setTextColor(20); y = 30; };
+    const need = h => { if (y + h > 285) { doc.addPage(); head(); } };
+    head();
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+    [['Data', o.data], ['Cliente', o.cli.loja || '-'], ['CNPJ', o.cli.cnpj], ['Telefone', o.cli.fone], ['Pagamento', o.pag || '-']].forEach(([k, v]) => {
+      doc.setFont('helvetica', 'bold'); doc.text(k + ':', M, y); doc.setFont('helvetica', 'normal'); doc.text(String(v), M + 24, y); y += 5.5; });
+    y += 3; doc.setDrawColor(200); doc.line(M, y, W - M, y); y += 6;
+    groups(o.itens).forEach(({p, cores}) => {
+      const n = Object.values(cores).flat().reduce((a, x) => a + +x.split(':')[1], 0);
+      need(8 + Object.keys(cores).length * 5.5);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(p.ref + '  ' + MC[p.m] + ' · ' + nome(p), M, y);
+      doc.setFont('helvetica', 'normal'); doc.text(`${n} pç`, W - M, y, {align:'right'}); y += 5.5;
+      doc.setFontSize(10); Object.entries(cores).forEach(([c, ts]) => { doc.text(c + '  —  ' + ts.map(x => x.replace(':', ': ')).join('     '), M + 4, y); y += 5; });
+      y += 3;
+    });
+    need(20); doc.line(M, y, W - M, y); y += 7;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(`Total: ${o.pc} peças`, M, y); 
+    y += 6; doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110); doc.text('Grade: tamanho: quantidade.', M, y);
+  });
+  const nm = os.length === 1 ? `Pedido ${os[0].n} ${BR[os[0].b || 'geral'].n} ${(os[0].cli.loja || dig(os[0].cli.cnpj)).replace(/[^\w\s-]/g, '')}.pdf` : `Pedidos ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.pdf`;
+  if (!dl) { const u = URL.createObjectURL(doc.output('blob')); const a = document.createElement('a'); a.href = u; a.download = nm; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); say('PDF pronto. Use "Compartilhar" para mandar no WhatsApp.'); return; }
+  try { await dl.save({filename: nm, data: doc.output('blob')}); say('PDF pronto. Use "Compartilhar" para mandar no WhatsApp.'); }
+  catch (e) { say(e && e.code === 'declined' ? '' : 'Não deu para salvar o PDF.'); }
+}
+
+/* ---------- barra e pedido ---------- */
+const cartTot = () => Object.entries(C()).reduce((a, [key, q]) => { a.pc += q; a.v += q * byRef[key.split('|')[0]].price; return a; }, {pc:0, v:0});
+function bar() { const t = cartTot(); $('#bTot').textContent = t.pc + (t.pc === 1 ? ' peça' : ' peças'); $('#bPc').textContent = 'no pedido'; }
+function groups(cart) {
+  const g = {};
+  Object.entries(cart).forEach(([key, q]) => { const [ref, cor, t] = key.split('|'); const p = byRef[ref]; const c = p.colors.find(x => x.code === cor);
+    (g[ref] ??= {p, cores:{}}); (g[ref].cores[c.name] ??= []).push(t + ':' + q); });
+  return Object.values(g);
+}
+function textoPedido(o) {
+  const L = [`*PEDIDO ${BR[o.b || 'geral'].up} nº ${o.n}*`, `Data: ${o.data}`, `Cliente: ${o.cli.loja || '-'}`, `CNPJ: ${o.cli.cnpj}`, `Fone: ${o.cli.fone}`, `Pagamento: ${o.pag || '-'}`, ''];
+  groups(o.itens).forEach(({p, cores}) => { const n = Object.values(cores).flat().reduce((a, x) => a + +x.split(':')[1], 0);
+    L.push(`*${p.ref}* ${MC[p.m]} · ${nome(p)} — ${n} pç`);
+    Object.entries(cores).forEach(([c, ts]) => L.push(`   ${c}: ${ts.join('  ')}`)); });
+  L.push('', `*Total: ${o.pc} peças*`);
+  return L.join('\n');
+}
+$('#bVer').onclick = () => {
+  const t = cartTot(), gs = groups(C());
+  sin.innerHTML = `<div class="sh-h"><h2>Pedido</h2><button class="x" aria-label="Fechar">×</button></div>
+    ${S.cli ? `<p class="sub">${esc(S.cli.loja || 'Cliente')} · ${esc(S.cli.cnpj)} · ${esc(S.cli.fone)}</p>` : '<p class="sub" style="color:var(--bad)">Falta colocar o cliente.</p>'}
+    ${gs.map(({p, cores}) => { const n = Object.values(cores).flat().reduce((a, x) => a + +x.split(':')[1], 0);
+      return `<div class="it"><b>${esc(p.ref)} · ${esc(MC[p.m])} · ${esc(nome(p))}</b><span class="r">${n} pç</span>
+      <span class="gr">${Object.entries(cores).map(([c, ts]) => esc(c) + ' — ' + esc(ts.join('  '))).join('<br>')}</span>
+      <button data-r="${esc(p.ref)}">Alterar grade</button></div>`; }).join('') || '<div class="empty">Nenhuma peça ainda. Busque uma referência.</div>'}
+    <div class="sum"><span>Total</span><span>${t.pc} peças</span></div>
+    <label>Forma de pagamento</label>
+    <div class="pag" id="pag">${PAG.map(x => `<button type="button" class="${S.pag === x ? 'on' : ''}">${x}</button>`).join('')}</div>
+    <div class="msg bad" id="mPag"></div>
+    <button class="btn" id="fechar" ${t.pc && S.cli ? '' : 'disabled style="opacity:.5"'}>Fechar pedido e baixar do estoque</button>
+    ${t.pc ? '<button class="btn ghost" id="limpa">Limpar pedido</button>' : ''}`;
+  sheet.classList.remove('hidden');
+  sin.querySelector('.x').onclick = close;
+  sin.querySelectorAll('.it button').forEach(b => b.onclick = () => openGrade(byRef[b.dataset.r]));
+  $('#pag').onclick = e => { const x = e.target.closest('button'); if (!x) return; S.pag = x.textContent; save();
+    $('#pag').querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); $('#mPag').textContent = ''; };
+  const lp = $('#limpa'); if (lp) lp.onclick = () => { S.carts[S.b] = {}; save(); close(); };
+  $('#fechar').onclick = () => {
+    if (!S.pag) { $('#mPag').textContent = 'Escolha a forma de pagamento'; return; }
+    for (const [key, q] of Object.entries(C())) if (q > livre(key)) { alertBox('Uma peça não tem mais estoque. Confira a grade.'); return; }
+    Object.entries(C()).forEach(([key, q]) => S.sold[key] = (S.sold[key] || 0) + q);
+    const d = new Date();
+    const o = {n: S.orders.length + 1, data: d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}), cli: S.cli, itens: C(), pc: t.pc, v: t.v, b: S.b, pag: S.pag};
+    S.orders.unshift(o); S.carts[S.b] = {}; S.pag = null; save(); bar(); showSent(o);
+  };
+};
+function alertBox(m) { const d = document.createElement('div'); d.className = 'msg bad'; d.textContent = m; sin.appendChild(d); }
+function showSent(o) {
+  const txt = textoPedido(o), fone = '55' + dig(o.cli.fone);
+  sin.innerHTML = `<div class="sh-h"><h2>Pedido nº ${o.n} fechado</h2><button class="x" aria-label="Fechar">×</button></div>
+    <p class="sub">O estoque já baixou. Encaminhe para a fábrica ou para o cliente:</p>
+    <pre class="wa">${esc(txt)}</pre>
+    <div class="row2"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a>
+    <button class="btn" id="pdf1">PDF</button></div>
+    <div class="msg" id="mPdf"></div>
+    <div class="row2"><button class="btn ghost" id="cp">Copiar texto</button>
+    <a class="btn ghost" href="https://wa.me/${fone}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp do cliente</a></div>
+    <p class="hint">"WhatsApp" abre para você escolher o contato (ex.: a fábrica). "WhatsApp do cliente" vai direto para ${esc(o.cli.fone)}.</p>
+    <button class="btn ghost" id="novoCli">Próximo cliente</button>`;
+  sheet.classList.remove('hidden');
+  sin.querySelector('.x').onclick = close;
+  $('#pdf1').onclick = () => pdfPedidos([o], $('#mPdf'));
+  $('#novoCli').onclick = () => { S.cli = null; save(); sheet.classList.add('hidden'); tab('cliente'); };
+  $('#cp').onclick = () => navigator.clipboard.writeText(txt).then(() => $('#cp').textContent = 'Copiado!', () => $('#cp').textContent = 'Não deu, selecione o texto');
+}
+
+/* ---------- pedidos ---------- */
+function renderOrders() {
+  $('#ords').innerHTML = S.orders.map((o, i) => `<div class="ord ${o.canc ? 'canc' : ''}">
+    <div class="h"><span><span class="bdot" data-b="${o.b || 'geral'}">${esc(BR[o.b || 'geral'].n)}</span> nº ${o.n} · ${esc(o.cli.loja || o.cli.cnpj)}</span><span>${o.pc} pç</span></div>
+    <div class="d">${esc(o.data)} · ${o.pc} peças · ${esc(o.pag || '-')} · ${esc(o.cli.fone)}${o.canc ? ' · CANCELADO' : ''}</div>
+    ${o.canc ? '' : `<div class="acts"><a class="wa" href="https://wa.me/?text=${encodeURIComponent(textoPedido(o))}" target="_blank" rel="noopener">WhatsApp</a><button data-p="${i}">PDF</button><button data-v="${i}">Ver</button><button data-c="${i}">Cancelar</button></div>`}
+  </div>`).join('') || '<div class="empty">Nenhum pedido fechado ainda.</div>';
+}
+$('#ords').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.v) showSent(S.orders[b.dataset.v]);
+  if (b.dataset.p) { b.textContent = '...'; pdfPedidos([S.orders[b.dataset.p]], null).finally(() => b.textContent = 'PDF'); }
+  if (b.dataset.c) { const o = S.orders[b.dataset.c];
+    if (b.textContent !== 'Toque de novo p/ confirmar') { b.textContent = 'Toque de novo p/ confirmar'; return; }
+    Object.entries(o.itens).forEach(([key, q]) => S.sold[key] -= q); o.canc = true; save(); renderOrders(); }
+};
+$('#pdfAll').onclick = () => { const os = S.orders.filter(o => !o.canc).slice().reverse(); if (!os.length) { $('#mAll').textContent = 'Nenhum pedido.'; return; } pdfPedidos(os, $('#mAll')); };
+$('#cpAll').onclick = e => { const t = S.orders.filter(o => !o.canc).slice().reverse().map(textoPedido).join('\n\n----------\n\n');
+  if (!t) { e.target.textContent = 'Nenhum pedido para copiar'; return; }
+  navigator.clipboard.writeText(t).then(() => e.target.textContent = 'Copiado!', () => e.target.textContent = 'Não deu para copiar'); };
+$('#reset').onclick = e => {
+  if (e.target.textContent !== 'Toque de novo para zerar') { e.target.textContent = 'Toque de novo para zerar'; return; }
+  S = {sold:{}, orders:[], carts:{}, cli:null, b:S.b}; save(); bar(); renderOrders(); e.target.textContent = 'Zerar tudo (voltar estoque do PDF)';
+};
+
+function setBrand(b) {
+  S.b = b; save(); cat = 'Todos'; $('#q').value = '';
+  document.body.dataset.b = b; $('#bName').textContent = BR[b].n;
+  $('#marcas').classList.toggle('q4', b === 'geral');
+  $('#marcas').innerHTML = MOS[b] ? `<span class="marca pr6" style="color:${b === 'mfem' ? '#a3245e' : '#1f4f7a'}">${BR[b].up}</span>` : b === 'p6070' ? '<span class="marca pr6">PEÇAS DE R$ 60 A R$ 70</span>' : b === 'preco' ? '<span class="marca pr">PEÇAS DE R$ 70 A R$ 80</span>' : b === 'geral' ? '<span class="marca six">SIX ONE</span><span class="marca club">CLUB DENIM</span><span class="marca yon">YONDERS</span><span class="marca be4">BEEIGHT</span>' : '<span class="marca be">BEEIGHT</span>';
+  document.querySelectorAll('#brands button').forEach(x => x.classList.toggle('on', x.dataset.b === b));
+  drawCats(); bar(); if (!$('#t-produtos').classList.contains('hidden')) renderList();
+}
+$('#brands').onclick = e => { const x = e.target.closest('button'); if (x) setBrand(x.dataset.b); };
+setBrand(S.b);
+const hdr = document.querySelector('header');
+const setHH = () => document.documentElement.style.setProperty('--hh', hdr.offsetHeight + 'px');
+const hro = new ResizeObserver(setHH); hro.observe(hdr); setHH();
+tab(S.cli ? 'produtos' : 'cliente');
+}
+</script>
+</body>
+</html>
